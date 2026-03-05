@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Gallery — Prestige High School</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    .lightbox { position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:3000;display:flex;align-items:center;justify-content:center;opacity:0;visibility:hidden;transition:var(--transition); }
+    .lightbox.open { opacity:1;visibility:visible; }
+    .lightbox img { max-width:90vw;max-height:85vh;object-fit:contain;border-radius:8px; }
+    .lightbox-close { position:fixed;top:20px;right:24px;color:#fff;font-size:32px;cursor:pointer;background:rgba(255,255,255,0.1);width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center; }
+    .lightbox-prev, .lightbox-next { position:fixed;top:50%;transform:translateY(-50%);color:#fff;font-size:24px;cursor:pointer;background:rgba(255,255,255,0.15);width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:none; }
+    .lightbox-prev { left:20px; }
+    .lightbox-next { right:20px; }
+    .gallery-grid-full { display:grid;grid-template-columns:repeat(3,1fr);gap:16px; }
+    @media(max-width:768px){.gallery-grid-full{grid-template-columns:repeat(2,1fr);}}
+    @media(max-width:480px){.gallery-grid-full{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+<div class="page-hero">
+  <div class="container">
+    <div class="page-hero-label">Campus Life</div>
+    <h1>Photo Gallery</h1>
+    <p>A window into the vibrant life at Prestige High School — from classrooms to sports fields, from performances to milestones.</p>
+    <div class="breadcrumb"><a href="/">Home</a> <span class="sep">›</span> <span>Gallery</span></div>
+  </div>
+</div>
+
+<section class="section">
+  <div class="container">
+    <div class="text-center" style="margin-bottom:48px">
+      <span class="section-label">Photo Gallery</span>
+      <h2 class="section-title">Life at Prestige</h2>
+      <p class="section-sub" style="margin:0 auto">Click any image to view it in full screen.</p>
+    </div>
+
+    <div class="gallery-grid-full" id="galleryGrid">
+      <div class="gallery-item large">
+        <img src="/images/school-kids-desk.jpg" alt="Students learning in the classroom" loading="lazy" data-idx="0">
+        <div class="gallery-overlay"><i class="fas fa-expand-alt"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/school-kids.jpg" alt="Students at Prestige High School" loading="lazy" data-idx="1">
+        <div class="gallery-overlay"><i class="fas fa-expand-alt"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/winning.jpg" alt="Sports achievement" loading="lazy" data-idx="2">
+        <div class="gallery-overlay"><i class="fas fa-expand-alt"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/field.jpg" alt="Sports facilities" loading="lazy" data-idx="3">
+        <div class="gallery-overlay"><i class="fas fa-expand-alt"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/black-kid.JPG" alt="Student at Prestige" loading="lazy" data-idx="4">
+        <div class="gallery-overlay"><i class="fas fa-expand-alt"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/school-history.jpg" alt="Prestige History" loading="lazy" data-idx="5">
+        <div class="gallery-overlay"><i class="fas fa-expand-alt"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/principal.jpg" alt="Principal" loading="lazy" data-idx="6">
+        <div class="gallery-overlay"><i class="fas fa-expand-alt"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/school-kids-desk.jpg" alt="Classroom learning" loading="lazy" data-idx="7">
+        <div class="gallery-overlay"><i class="fas fa-expand-alt"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/winning.jpg" alt="Celebrating achievement" loading="lazy" data-idx="8">
+        <div class="gallery-overlay"><i class="fas fa-expand-alt"></i></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox">
+  <span class="lightbox-close" id="lbClose">✕</span>
+  <button class="lightbox-prev" id="lbPrev"><i class="fas fa-chevron-left"></i></button>
+  <img src="" alt="" id="lbImg">
+  <button class="lightbox-next" id="lbNext"><i class="fas fa-chevron-right"></i></button>
+</div>
+
+<script>
+  var imgs = Array.from(document.querySelectorAll('#galleryGrid .gallery-item img'));
+  var lb = document.getElementById('lightbox');
+  var lbImg = document.getElementById('lbImg');
+  var cur = 0;
+  function openLb(i) { cur=i; lbImg.src=imgs[i].src; lbImg.alt=imgs[i].alt; lb.classList.add('open'); document.body.style.overflow='hidden'; }
+  function closeLb() { lb.classList.remove('open'); document.body.style.overflow=''; }
+  imgs.forEach(function(img,i){ img.closest('.gallery-item').addEventListener('click', function(){ openLb(i); }); });
+  document.getElementById('lbClose').addEventListener('click', closeLb);
+  document.getElementById('lbPrev').addEventListener('click', function(){ cur=(cur-1+imgs.length)%imgs.length; openLb(cur); });
+  document.getElementById('lbNext').addEventListener('click', function(){ cur=(cur+1)%imgs.length; openLb(cur); });
+  lb.addEventListener('click', function(e){ if(e.target===lb) closeLb(); });
+  document.addEventListener('keydown', function(e){ if(lb.classList.contains('open')){ if(e.key==='Escape')closeLb(); if(e.key==='ArrowLeft'){cur=(cur-1+imgs.length)%imgs.length;openLb(cur);} if(e.key==='ArrowRight'){cur=(cur+1)%imgs.length;openLb(cur);} } });
+</script>
+
+<script src="/assets/nav.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

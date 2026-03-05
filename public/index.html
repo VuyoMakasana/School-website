@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prestige High School — Excellence, Character, Leadership</title>
+  <meta name="description" content="Prestige High School — a thriving community where curiosity meets excellence. Premier education in South Africa.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a href="/" class="brand">
+      <img src="/images/school logo.png" alt="Prestige High School" class="logo">
+      <div class="school-name">
+        <div class="name">Prestige High School</div>
+        <div class="tagline">Excellence · Character · Leadership</div>
+      </div>
+    </a>
+
+    <nav aria-label="Main Navigation">
+      <ul class="main-nav" id="mainNav">
+        <li class="active"><a href="/">Home</a></li>
+        <li>
+          <span>General <i class="fas fa-chevron-down"></i></span>
+          <ul class="dropdown">
+            <li><a href="/pages/history.html"><span class="menu-icon">📜</span> Our History</a></li>
+            <li><a href="/pages/conduct.html"><span class="menu-icon">📋</span> Code of Conduct</a></li>
+            <li><a href="/pages/management.html"><span class="menu-icon">👥</span> Senior Management</a></li>
+            <li><a href="/pages/pillars.html"><span class="menu-icon">🏛️</span> Four Pillars</a></li>
+            <li><a href="/pages/grade-heads.html"><span class="menu-icon">🎓</span> Grade Heads</a></li>
+            <li><a href="/pages/prospectus.html"><span class="menu-icon">📖</span> Prospectus</a></li>
+          </ul>
+        </li>
+        <li>
+          <span>Academics <i class="fas fa-chevron-down"></i></span>
+          <ul class="dropdown">
+            <li><a href="/pages/subjects.html"><span class="menu-icon">📚</span> Subject Heads</a></li>
+            <li><a href="/pages/academics.html"><span class="menu-icon">🏆</span> Academic Excellence</a></li>
+          </ul>
+        </li>
+        <li>
+          <span>Clubs &amp; Sports <i class="fas fa-chevron-down"></i></span>
+          <ul class="dropdown">
+            <li><a href="/pages/sports.html"><span class="menu-icon">⚽</span> Sports</a></li>
+            <li><a href="/pages/clubs.html"><span class="menu-icon">🎭</span> Clubs &amp; Societies</a></li>
+            <li><a href="/pages/gallery.html"><span class="menu-icon">🖼️</span> Gallery</a></li>
+          </ul>
+        </li>
+        <li>
+          <span>Admissions <i class="fas fa-chevron-down"></i></span>
+          <ul class="dropdown">
+            <li><a href="/pages/admissions.html"><span class="menu-icon">✍️</span> How to Apply</a></li>
+            <li><a href="/pages/fees.html"><span class="menu-icon">💰</span> Fees &amp; Funding</a></li>
+            <li><a href="/pages/policies.html"><span class="menu-icon">📄</span> Policies</a></li>
+          </ul>
+        </li>
+        <li><a href="/pages/contact.html">Contact Us</a></li>
+      </ul>
+    </nav>
+
+    <div class="header-cta">
+      <button class="btn btn-primary btn-apply" id="applyBtn">Apply Now</button>
+      <button class="hamburger" id="hamburger" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- MOBILE NAV -->
+<nav class="mobile-nav" id="mobileNav">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li>
+      <button class="mobile-toggle-btn" data-target="mob-general">General <i class="fas fa-chevron-down"></i></button>
+      <ul class="mobile-sub" id="mob-general">
+        <li><a href="/pages/history.html">Our History</a></li>
+        <li><a href="/pages/conduct.html">Code of Conduct</a></li>
+        <li><a href="/pages/management.html">Senior Management</a></li>
+        <li><a href="/pages/pillars.html">Four Pillars</a></li>
+        <li><a href="/pages/grade-heads.html">Grade Heads</a></li>
+        <li><a href="/pages/prospectus.html">Prospectus</a></li>
+      </ul>
+    </li>
+    <li>
+      <button class="mobile-toggle-btn" data-target="mob-academics">Academics <i class="fas fa-chevron-down"></i></button>
+      <ul class="mobile-sub" id="mob-academics">
+        <li><a href="/pages/subjects.html">Subject Heads</a></li>
+        <li><a href="/pages/academics.html">Academic Excellence</a></li>
+      </ul>
+    </li>
+    <li>
+      <button class="mobile-toggle-btn" data-target="mob-clubs">Clubs &amp; Sports <i class="fas fa-chevron-down"></i></button>
+      <ul class="mobile-sub" id="mob-clubs">
+        <li><a href="/pages/sports.html">Sports</a></li>
+        <li><a href="/pages/clubs.html">Clubs &amp; Societies</a></li>
+        <li><a href="/pages/gallery.html">Gallery</a></li>
+      </ul>
+    </li>
+    <li>
+      <button class="mobile-toggle-btn" data-target="mob-admissions">Admissions <i class="fas fa-chevron-down"></i></button>
+      <ul class="mobile-sub" id="mob-admissions">
+        <li><a href="/pages/admissions.html">How to Apply</a></li>
+        <li><a href="/pages/fees.html">Fees &amp; Funding</a></li>
+        <li><a href="/pages/policies.html">Policies</a></li>
+      </ul>
+    </li>
+    <li><a href="/pages/contact.html">Contact Us</a></li>
+    <li><button class="btn btn-primary" style="margin-top:16px;width:100%;justify-content:center" id="applyBtnMobile">Apply Now</button></li>
+  </ul>
+</nav>
+
+<!-- ═══ HOME HERO SLIDER ═══ -->
+<section class="hero">
+  <div class="hero-slider" id="heroSlider">
+    <figure class="slide active" style="background-image:url('/images/school-kids-desk.jpg')">
+      <div class="hero-overlay">
+        <span class="slide-label">Welcome to Prestige High School</span>
+        <h1 class="motto">Excellence,<br>Character &amp; Leadership</h1>
+        <p class="slide-sub">Where every student finds their purpose and the courage to pursue it with passion.</p>
+        <div class="hero-ctas">
+          <button class="btn btn-gold" id="applyHero">Apply Now →</button>
+          <a href="#about" class="btn btn-outline">About Us</a>
+        </div>
+      </div>
+    </figure>
+    <figure class="slide" style="background-image:url('/images/school-kids.jpg')">
+      <div class="hero-overlay">
+        <span class="slide-label">Academic Excellence</span>
+        <h1 class="motto">A Culture of<br>Curiosity &amp; Growth</h1>
+        <p class="slide-sub">Rigorous academics paired with holistic development shape tomorrow's leaders.</p>
+        <div class="hero-ctas">
+          <a href="/pages/academics.html" class="btn btn-gold">Explore Academics →</a>
+          <a href="/pages/history.html" class="btn btn-outline">Our History</a>
+        </div>
+      </div>
+    </figure>
+    <figure class="slide" style="background-image:url('/images/field.jpg')">
+      <div class="hero-overlay">
+        <span class="slide-label">Extracurricular Life</span>
+        <h1 class="motto">Innovation in<br>Every Step</h1>
+        <p class="slide-sub">From the field to the stage, our students excel in every arena.</p>
+        <div class="hero-ctas">
+          <a href="/pages/sports.html" class="btn btn-gold">Sports &amp; Clubs →</a>
+          <a href="/pages/gallery.html" class="btn btn-outline">View Gallery</a>
+        </div>
+      </div>
+    </figure>
+    <figure class="slide" style="background-image:url('/images/winning.jpg')">
+      <div class="hero-overlay">
+        <span class="slide-label">Achievement</span>
+        <h1 class="motto">Empowering<br>Future Leaders</h1>
+        <p class="slide-sub">Our students consistently achieve excellence at provincial and national levels.</p>
+        <div class="hero-ctas">
+          <a href="/pages/admissions.html" class="btn btn-gold">Join Us →</a>
+          <a href="/pages/prospectus.html" class="btn btn-outline">Our Prospectus</a>
+        </div>
+      </div>
+    </figure>
+    <figure class="slide" style="background-image:url('/images/black-kid.JPG')">
+      <div class="hero-overlay">
+        <span class="slide-label">Every Learner Matters</span>
+        <h1 class="motto">Learning<br>Without Limits</h1>
+        <p class="slide-sub">We believe every young mind deserves the opportunity to shine brightly.</p>
+        <div class="hero-ctas">
+          <button class="btn btn-gold" id="applyHero2">Apply Today →</button>
+          <a href="/pages/contact.html" class="btn btn-outline">Contact Us</a>
+        </div>
+      </div>
+    </figure>
+  </div>
+  <div class="slider-dots" id="sliderDots"></div>
+  <div class="scroll-hint">
+    <div class="scroll-hint-line"></div>
+    <span>Scroll</span>
+  </div>
+</section>
+
+<!-- ═══ STAT BAR ═══ -->
+<div class="stat-bar">
+  <div class="container">
+    <div class="stat-grid">
+      <div class="stat-item"><div class="num">1 200+</div><div class="lbl">Students Enrolled</div></div>
+      <div class="stat-item"><div class="num">98%</div><div class="lbl">Matric Pass Rate</div></div>
+      <div class="stat-item"><div class="num">85+</div><div class="lbl">Qualified Educators</div></div>
+      <div class="stat-item"><div class="num">40+</div><div class="lbl">Years of Excellence</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ABOUT ═══ -->
+<section class="section" id="about">
+  <div class="container">
+    <div class="about-grid">
+      <div class="about-img-wrap">
+        <img src="/images/school-kids-desk.jpg" alt="Students at Prestige High School" loading="lazy">
+        <div class="about-img-badge">
+          <span class="big">A+</span>
+          Rated Institution
+        </div>
+      </div>
+      <div class="about-text">
+        <span class="section-label">About Us</span>
+        <h2 class="section-title">More Than a School — A Community of Excellence</h2>
+        <p class="section-sub">Prestige High School is a thriving academic community where curiosity meets excellence. Every student is inspired to explore their full potential and prepared for a future of leadership and lifelong learning.</p>
+        <ul class="about-list" style="margin-top:24px">
+          <li>World-class academic programmes from Grade 8 to 12</li>
+          <li>Dedicated educators with a passion for student success</li>
+          <li>Vibrant extracurricular ecosystem — sports, arts, STEM clubs</li>
+          <li>Safe, nurturing, and inclusive learning environment</li>
+          <li>Strong community ties and parent partnership ethos</li>
+        </ul>
+        <div style="margin-top:32px;display:flex;gap:16px;flex-wrap:wrap">
+          <a href="/pages/history.html" class="btn btn-primary">Our History</a>
+          <a href="/pages/prospectus.html" class="btn btn-outline-navy">View Prospectus</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ PRINCIPAL ═══ -->
+<div class="principal-section">
+  <div class="container">
+    <div class="principal-grid">
+      <img src="/images/principal.jpg" alt="Principal of Prestige High School" class="principal-photo" loading="lazy">
+      <div class="principal-text">
+        <span class="section-label" style="color:var(--gold)">From the Principal's Desk</span>
+        <blockquote>"Our mission is to unlock the full potential of every learner — academically, socially, and morally — so they leave our school ready to lead with purpose and integrity."</blockquote>
+        <div class="principal-name">Dr. A. Headmaster</div>
+        <div class="principal-title">Principal, Prestige High School</div>
+        <p style="margin-top:20px;opacity:0.75;font-size:15px;line-height:1.7">With over two decades of educational leadership, Dr. Headmaster brings a deep commitment to academic rigour and student wellbeing. Under her guidance, Prestige High School has achieved consistently outstanding results.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ FOUR PILLARS ═══ -->
+<section class="section pillars-bg">
+  <div class="container">
+    <div class="text-center" style="margin-bottom:48px">
+      <span class="section-label">Our Foundation</span>
+      <h2 class="section-title">The Four Pillars</h2>
+      <p class="section-sub" style="margin:0 auto">Everything we do at Prestige High School rests upon four enduring pillars that guide our students to greatness.</p>
+    </div>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-icon">📚</div>
+        <h3>Academic Excellence</h3>
+        <p>We set high standards and provide the resources and guidance to help every learner achieve outstanding results in their studies.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🌱</div>
+        <h3>Character Development</h3>
+        <p>We cultivate integrity, compassion, and resilience so that our graduates become responsible citizens of the world.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🤝</div>
+        <h3>Community Service</h3>
+        <p>Giving back is at the heart of what we do. Students are encouraged to serve their communities with purpose and empathy.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🏅</div>
+        <h3>Leadership</h3>
+        <p>From student councils to team captaincies, we equip every learner with the skills and confidence to lead effectively.</p>
+      </div>
+    </div>
+    <div class="text-center" style="margin-top:36px">
+      <a href="/pages/pillars.html" class="btn btn-outline-navy">Learn More About Our Pillars</a>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ GALLERY PREVIEW ═══ -->
+<section class="section">
+  <div class="container">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:40px;flex-wrap:wrap;gap:16px">
+      <div>
+        <span class="section-label">Campus Life</span>
+        <h2 class="section-title" style="margin-bottom:0">A Glimpse of Prestige Life</h2>
+      </div>
+      <a href="/pages/gallery.html" class="btn btn-outline-navy">View Full Gallery</a>
+    </div>
+    <div class="gallery-grid">
+      <div class="gallery-item large">
+        <img src="/images/school-kids-desk.jpg" alt="Students in classroom" loading="lazy">
+        <div class="gallery-overlay"><i class="fas fa-expand"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/school-kids.jpg" alt="Students" loading="lazy">
+        <div class="gallery-overlay"><i class="fas fa-expand"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/winning.jpg" alt="Achievement" loading="lazy">
+        <div class="gallery-overlay"><i class="fas fa-expand"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/field.jpg" alt="Sports field" loading="lazy">
+        <div class="gallery-overlay"><i class="fas fa-expand"></i></div>
+      </div>
+      <div class="gallery-item">
+        <img src="/images/black-kid.JPG" alt="Student" loading="lazy">
+        <div class="gallery-overlay"><i class="fas fa-expand"></i></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ CTA STRIP ═══ -->
+<section class="section-sm" style="background:var(--off);border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+  <div class="container text-center">
+    <h2 class="section-title" style="margin-bottom:12px">Ready to Join the Prestige Family?</h2>
+    <p class="section-sub" style="margin:0 auto 28px">Applications for the 2025/2026 academic year are now open. Secure your child's place today.</p>
+    <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-primary" id="applyStrip">Apply Now</button>
+      <a href="/pages/admissions.html" class="btn btn-outline-navy">Admissions Info</a>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ FOOTER ═══ -->
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <img src="/images/school logo.png" alt="Logo" class="footer-logo">
+        <div class="footer-name">Prestige High School</div>
+        <p>Empowering learners since 1984. We cultivate excellence, character, and leadership in every student.</p>
+        <div class="socials" style="margin-top:20px">
+          <a href="#" class="social-btn" aria-label="Facebook"><i class="fab fa-facebook-f"></i></a>
+          <a href="#" class="social-btn" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+          <a href="#" class="social-btn" aria-label="TikTok"><i class="fab fa-tiktok"></i></a>
+          <a href="#" class="social-btn" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a>
+          <a href="#" class="social-btn" aria-label="YouTube"><i class="fab fa-youtube"></i></a>
+        </div>
+      </div>
+      <div class="footer-col">
+        <h4>General</h4>
+        <ul>
+          <li><a href="/pages/history.html">Our History</a></li>
+          <li><a href="/pages/conduct.html">Code of Conduct</a></li>
+          <li><a href="/pages/management.html">Senior Management</a></li>
+          <li><a href="/pages/pillars.html">Four Pillars</a></li>
+          <li><a href="/pages/grade-heads.html">Grade Heads</a></li>
+          <li><a href="/pages/prospectus.html">Prospectus</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Academics &amp; Life</h4>
+        <ul>
+          <li><a href="/pages/subjects.html">Subject Heads</a></li>
+          <li><a href="/pages/academics.html">Academic Excellence</a></li>
+          <li><a href="/pages/sports.html">Sports</a></li>
+          <li><a href="/pages/clubs.html">Clubs &amp; Societies</a></li>
+          <li><a href="/pages/gallery.html">Gallery</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Admissions</h4>
+        <ul>
+          <li><a href="/pages/admissions.html">How to Apply</a></li>
+          <li><a href="/pages/fees.html">Fees &amp; Funding</a></li>
+          <li><a href="/pages/policies.html">Policies</a></li>
+          <li><a href="/pages/contact.html">Contact Us</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div>© 2025 Prestige High School. All rights reserved.</div>
+      <div>123 Prestige Avenue, City, Province · +27 11 123 4567</div>
+    </div>
+  </div>
+</footer>
+
+<!-- ═══ APPLY MODAL ═══ -->
+<div class="modal-overlay" id="applyModal">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h2>Apply to Prestige High School</h2>
+      <p>Complete all three steps to submit your application</p>
+      <button class="modal-close-btn" id="modalClose" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="step-indicators">
+        <div class="step-dot active" id="sd1">1</div>
+        <div class="step-line" id="sl1"></div>
+        <div class="step-dot" id="sd2">2</div>
+        <div class="step-line" id="sl2"></div>
+        <div class="step-dot" id="sd3">3</div>
+      </div>
+      <form id="applyForm" novalidate>
+        <!-- Step 1 -->
+        <div class="step-panel active" id="step1">
+          <h3>👤 Student Information</h3>
+          <div class="form-row">
+            <div class="form-group"><label for="studentFullName">Full Name *</label><input id="studentFullName" name="studentFullName" aria-label="Student full name" title="Student full name" required placeholder="e.g. Thabo Mokoena"></div>
+            <div class="form-group"><label for="dob">Date of Birth *</label><input id="dob" name="dob" aria-label="Date of birth" title="Date of birth" placeholder="YYYY-MM-DD" type="date" required></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="grade">Grade Applying For *</label>
+              <select id="grade" name="grade" aria-label="Grade applying for" title="Grade applying for" required>
+                <option value="">Select Grade</option>
+                <option>Grade 8</option><option>Grade 9</option><option>Grade 10</option><option>Grade 11</option><option>Grade 12</option>
+              </select>
+            </div>
+            <div class="form-group"><label for="idNumber">ID / Passport Number *</label><input id="idNumber" name="idNumber" aria-label="ID or passport number" title="ID or passport number" placeholder="SA ID or Passport" required></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="studentIdFile">Certified ID Document *</label><input id="studentIdFile" name="studentIdFile" aria-label="Certified ID document" title="Certified ID document" type="file" accept="image/*,.pdf" required></div>
+            <div class="form-group"><label for="previousSchool">Previous School</label><input id="previousSchool" name="previousSchool" aria-label="Previous school" title="Previous school" placeholder="Name of previous school"></div>
+          </div>
+          <div class="form-group"><label for="reportFile">Latest School Report</label><input id="reportFile" name="reportFile" aria-label="Latest school report" title="Latest school report" type="file" accept=".pdf,image/*"></div>
+          <div class="multi-step-controls"><button type="button" class="btn btn-primary" id="next1">Next Step →</button></div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="step-panel" id="step2">
+          <h3>Contact &amp; Address</h3>
+          <div class="form-row">
+            <div class="form-group"><label for="phone">Phone Number *</label><input id="phone" name="phone" aria-label="Phone number" title="Phone number" type="tel" required placeholder="+27 ..."></div>
+            <div class="form-group"><label for="email">Email Address *</label><input id="email" name="email" aria-label="Email address" title="Email address" type="email" required placeholder="parent@email.com"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="province">Province *</label><input id="province" name="province" aria-label="Province" title="Province" placeholder="Province" required></div>
+            <div class="form-group"><label for="city">City / Town *</label><input id="city" name="city" aria-label="City" title="City" placeholder="City / Town" required></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="suburb">Suburb</label><input id="suburb" name="suburb" aria-label="Suburb" title="Suburb" placeholder="Suburb (optional)"></div>
+            <div class="form-group"><label for="postalCode">Postal Code</label><input id="postalCode" name="postalCode" aria-label="Postal code" title="Postal code" placeholder="Postal code"></div>
+          </div>
+          <div class="multi-step-controls">
+            <button type="button" class="btn btn-outline-navy" id="prev2">← Back</button>
+            <button type="button" class="btn btn-primary" id="next2">Next Step →</button>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="step-panel" id="step3">
+          <h3>Parent / Guardian</h3>
+          <div class="form-row">
+            <div class="form-group"><label for="guardianFullName">Full Name *</label><input id="guardianFullName" name="guardianFullName" aria-label="Guardian full name" title="Guardian full name" required placeholder="Parent or guardian full name"></div>
+            <div class="form-group"><label for="relationship">Relationship *</label>
+              <select id="relationship" name="relationship" aria-label="Relationship to student" title="Relationship to student" required>
+                <option value="">Select</option>
+                <option>Father</option><option>Mother</option><option>Guardian</option><option>Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="guardianPhone">Guardian Phone *</label><input id="guardianPhone" name="guardianPhone" aria-label="Guardian phone" title="Guardian phone" type="tel" required></div>
+            <div class="form-group"><label for="guardianEmail">Guardian Email *</label><input id="guardianEmail" name="guardianEmail" aria-label="Guardian email" title="Guardian email" type="email" required></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="guardianIdFile">Certified Guardian ID *</label><input id="guardianIdFile" name="guardianIdFile" aria-label="Certified guardian ID" title="Certified guardian ID" type="file" accept="image/*,.pdf" required></div>
+            <div class="form-group"><label for="employmentStatus">Employment Status</label>
+              <select id="employmentStatus" name="employmentStatus" aria-label="Employment status" title="Employment status">
+                <option>Employed</option><option>Self-Employed</option><option>Unemployed</option><option>Retired</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group"><label for="notes">Additional Notes</label><textarea id="notes" name="notes" rows="3" aria-label="Additional notes" title="Additional notes" placeholder="Any other relevant information..."></textarea></div>
+          <div class="multi-step-controls">
+            <button type="button" class="btn btn-outline-navy" id="prev3">← Back</button>
+            <button type="submit" class="btn btn-gold">Submit Application ✓</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="/assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Contact Us — Prestige High School</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+</head>
+<body>
+
+<div class="page-hero">
+  <div class="container">
+    <div class="page-hero-label">Get In Touch</div>
+    <h1>Contact Us</h1>
+    <p>We'd love to hear from you. Reach out for admissions enquiries, general questions, or to arrange a school visit.</p>
+    <div class="breadcrumb">
+      <a href="/">Home</a> <span class="sep">›</span> <span>Contact Us</span>
+    </div>
+  </div>
+</div>
+
+<section class="section">
+  <div class="container">
+
+    <!-- Contact info + form grid -->
+    <div class="contact-grid" style="margin-bottom:64px">
+
+      <!-- Left: contact details -->
+      <div class="contact-info">
+        <div class="contact-item">
+          <div class="contact-item-icon"><i class="fas fa-map-marker-alt"></i></div>
+          <div class="contact-item-text">
+            <h4>Physical Address</h4>
+            <p>123 Prestige Avenue<br>City, Province<br>South Africa, 0001</p>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-item-icon"><i class="fas fa-phone"></i></div>
+          <div class="contact-item-text">
+            <h4>Phone</h4>
+            <p>+27 11 123 4567<br>Mon–Fri · 07:00–16:00</p>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-item-icon"><i class="fas fa-envelope"></i></div>
+          <div class="contact-item-text">
+            <h4>General Enquiries</h4>
+            <p><a href="mailto:info@prestige.school" style="color:var(--navy);font-weight:600">info@prestige.school</a></p>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-item-icon"><i class="fas fa-user-graduate"></i></div>
+          <div class="contact-item-text">
+            <h4>Admissions Office</h4>
+            <p><a href="mailto:admissions@prestige.school" style="color:var(--navy);font-weight:600">admissions@prestige.school</a><br>+27 11 123 4568</p>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-item-icon"><i class="fas fa-coins"></i></div>
+          <div class="contact-item-text">
+            <h4>Bursar (Fees)</h4>
+            <p><a href="mailto:fees@prestige.school" style="color:var(--navy);font-weight:600">fees@prestige.school</a></p>
+          </div>
+        </div>
+
+        <div style="margin-top:8px">
+          <h4 style="font-size:14px;font-weight:700;color:var(--navy);margin-bottom:14px">Follow Us</h4>
+          <div class="socials">
+            <a href="#" class="social-btn" aria-label="Facebook"><i class="fab fa-facebook-f"></i></a>
+            <a href="#" class="social-btn" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+            <a href="#" class="social-btn" aria-label="TikTok"><i class="fab fa-tiktok"></i></a>
+            <a href="#" class="social-btn" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a>
+            <a href="#" class="social-btn" aria-label="YouTube"><i class="fab fa-youtube"></i></a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: contact form -->
+      <div>
+        <span class="section-label">Send a Message</span>
+        <h2 class="section-title" style="margin-bottom:24px">We'll Get Back to You</h2>
+        <div class="contact-form" id="contactForm">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="cf_name">Your Name *</label>
+              <input id="cf_name" name="name" placeholder="Full name" required>
+            </div>
+            <div class="form-group">
+              <label for="cf_email">Email Address *</label>
+              <input id="cf_email" name="email" type="email" placeholder="your@email.com" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="cf_phone">Phone Number</label>
+              <input id="cf_phone" name="phone" type="tel" placeholder="+27 ...">
+            </div>
+            <div class="form-group">
+              <label for="cf_subject">Subject *</label>
+              <select id="cf_subject" name="subject" required>
+                <option value="">Select a topic</option>
+                <option>Admissions Enquiry</option>
+                <option>Fees &amp; Funding</option>
+                <option>General Information</option>
+                <option>Bursary Application</option>
+                <option>Book a School Visit</option>
+                <option>Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="cf_message">Message *</label>
+            <textarea id="cf_message" name="message" rows="5" placeholder="How can we help you?" required></textarea>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="handleContactSubmit()" style="width:100%;justify-content:center">
+            <i class="fas fa-paper-plane"></i> Send Message
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Map -->
+    <div class="map-wrap">
+      <iframe
+        src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d114792.35543906707!2d28.028233!3d-26.204103!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x1e950c68f0406a51%3A0x238ac9d9b1d34041!2sJohannesburg!5e0!3m2!1sen!2sza!4v1700000000000"
+        width="100%" height="400" style="border:0" allowfullscreen loading="lazy"
+        referrerpolicy="no-referrer-when-downgrade" title="Prestige High School Location">
+      </iframe>
+    </div>
+
+  </div>
+</section>
+
+<script>
+function handleContactSubmit() {
+  const name = document.getElementById('cf_name').value.trim();
+  const email = document.getElementById('cf_email').value.trim();
+  const subject = document.getElementById('cf_subject').value;
+  const message = document.getElementById('cf_message').value.trim();
+  if (!name || !email || !subject || !message) {
+    alert('Please fill in all required fields.');
+    return;
+  }
+  alert('Thank you, ' + name + '! Your message has been received. We will respond within 1-2 business days.');
+  document.getElementById('cf_name').value = '';
+  document.getElementById('cf_email').value = '';
+  document.getElementById('cf_phone').value = '';
+  document.getElementById('cf_subject').value = '';
+  document.getElementById('cf_message').value = '';
+}
+</script>
+
+<script src="/assets/nav.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

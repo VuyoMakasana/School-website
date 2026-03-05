@@ -1,0 +1,252 @@
+/* ============================= */
+/* GLOBAL RESET */
+/* ============================= */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  overflow-x: hidden;
+  font-family: Arial, sans-serif;
+  color: #222;
+}
+
+.container {
+  width: 90%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* ============================= */
+/* HEADER */
+/* ============================= */
+
+.site-header {
+  width: 100%;
+  background: #fff;
+  border-bottom: 1px solid #eee;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 0;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-link {
+  display: inline-block;
+}
+
+/* EXACT logo size you wanted */
+.logo {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
+}
+
+.school-name .name {
+  font-weight: 700;
+  font-size: 20px;
+  color: #0b1f3a;
+  white-space: nowrap;
+}
+
+/* ============================= */
+/* NAVIGATION */
+/* ============================= */
+
+.nav {
+  width: 100%;
+  background: #0b1f3a;
+}
+
+.nav-toggle {
+  display: none;
+  background: none;
+  border: none;
+  color: white;
+  font-size: 18px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.nav-list {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  list-style: none;
+  padding: 15px 0;
+}
+
+.nav-list li {
+  position: relative;
+  color: white;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nav-list a {
+  color: white;
+  text-decoration: none;
+}
+
+/* Home Button */
+.nav-home a {
+  background: white;
+  color: #0b1f3a;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-weight: 600;
+  transition: 0.3s ease;
+}
+
+.nav-home a:hover {
+  background: #f2f2f2;
+}
+
+/* Dropdown */
+.dropdown {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  background: white;
+  min-width: 200px;
+  padding: 10px 0;
+  list-style: none;
+  border-radius: 6px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+}
+
+.dropdown li {
+  padding: 8px 15px;
+}
+
+.dropdown li a {
+  color: #0b1f3a;
+}
+
+.has-sub:hover .dropdown {
+  display: block;
+}
+
+/* ============================= */
+/* HERO SECTION */
+/* ============================= */
+
+.page-hero {
+  padding: 60px 0 30px 0;
+  text-align: center;
+  background: #f8f9fb;
+}
+
+.page-hero h1 {
+  font-size: 36px;
+  color: #0b1f3a;
+  margin-bottom: 10px;
+}
+
+.page-hero p {
+  font-size: 18px;
+  color: #555;
+}
+
+/* History Image (smaller but not tiny) */
+.history-image {
+  margin-top: 30px;
+  display: flex;
+  justify-content: center;
+}
+
+.history-image img {
+  width: 70%;
+  max-width: 700px;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+}
+
+/* ============================= */
+/* HISTORY CONTENT */
+/* ============================= */
+
+.history-section {
+  padding: 60px 0;
+}
+
+.history-text h2 {
+  margin-top: 25px;
+  margin-bottom: 10px;
+  color: #0b1f3a;
+}
+
+.history-text p {
+  line-height: 1.7;
+  color: #444;
+}
+
+/* ============================= */
+/* FOOTER */
+/* ============================= */
+
+.site-footer {
+  background: #0b1f3a;
+  color: white;
+  padding: 20px 0;
+  text-align: center;
+}
+
+/* ============================= */
+/* RESPONSIVE */
+/* ============================= */
+
+@media (max-width: 768px) {
+
+  .header-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .nav-list {
+    flex-direction: column;
+    display: none;
+    background: #0b1f3a;
+    padding: 15px;
+  }
+
+  .nav-list.active {
+    display: flex;
+  }
+
+  .nav-toggle {
+    display: block;
+  }
+
+  .dropdown {
+    position: static;
+    background: #132b4f;
+    box-shadow: none;
+  }
+
+  .dropdown li a {
+    color: white;
+  }
+
+  .history-image img {
+    width: 95%;
+  }
+}
