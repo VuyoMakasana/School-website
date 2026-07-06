@@ -4,6 +4,7 @@ I want to transform my current school website into a modern, premium School Mana
 
 The platform should immediately give visitors confidence that the school is organized, professional, secure, and technologically advanced. When a parent or learner visits the website, the experience should feel modern, trustworthy, and extremely easy to use. The interface should be clean, elegant, responsive, and simple enough that even someone with very little technical knowledge can complete every task without confusion.
 
+and remove all the existing emojis in the entire project.
 ## Project Vision
 
 I want this platform to become the school's digital ecosystem.
