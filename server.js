@@ -9,6 +9,7 @@ const nodemailer = require("nodemailer");
 const basicAuth = require("express-basic-auth");
 const helmet = require("helmet");
 const cors = require("cors");
+const rateLimit = require("express-rate-limit");
 
 const app = express();
 
@@ -27,8 +28,25 @@ if (!fs.existsSync(UPLOADS)) {
   fs.mkdirSync(UPLOADS, { recursive: true });
 }
 
+// admin auth (defined here so it can also protect /uploads below)
+const adminUser = process.env.ADMIN_USER || "admin";
+const adminPass = process.env.ADMIN_PASS || "changeme";
+
+const adminAuth = basicAuth({
+  users: { [adminUser]: adminPass },
+  challenge: true,
+});
+
+const adminRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 app.use(express.static(PUBLIC));
-app.use("/uploads", express.static(UPLOADS));
+// uploaded documents contain applicant PII - require admin auth to read them
+app.use("/uploads", adminAuth, express.static(UPLOADS));
 
 // sqlite DB
 const dbFile = path.join(__dirname, "db.sqlite");
@@ -132,17 +150,7 @@ app.post(
   },
 );
 
-// admin auth
-const adminUser = process.env.ADMIN_USER || "admin";
-const adminPass = process.env.ADMIN_PASS || "changeme";
-
-app.use(
-  "/admin",
-  basicAuth({
-    users: { [adminUser]: adminPass },
-    challenge: true,
-  }),
-);
+app.use("/admin", adminRateLimit, adminAuth);
 
 // admin dashboard
 app.get("/admin", (req, res) => {
