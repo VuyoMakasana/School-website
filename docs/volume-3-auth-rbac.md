@@ -20,6 +20,7 @@ structurally identical). No other schema changes were made in this pass.
 | Password reset token | Opaque random | 1 hour | Emailed link + hash in `PasswordResetToken` | Yes |
 | Activation token | Opaque random | 7 days | Emailed/SMS'd link + hash in `ActivationToken` | Yes |
 | Application edit token | Opaque random | Until Step 2 email capture, or 48 hours, whichever first | Link (e.g. "resume your application" email) + hash in `ApplicationEditToken` | No — capability token, revoked (not consumed) on conversion |
+| User invite token | Opaque random | 7 days | Emailed link + hash in `UserInviteToken` | Yes |
 
 All tokens that go over the wire as links or cookies are **opaque random
 values**; only the corresponding hash is ever persisted (SHA-256 is
@@ -442,6 +443,44 @@ Concretely:
    simply abandoned/expired — no data loss concern beyond an incomplete
    form, since nothing sensitive (documents, payment) was ever reachable
    through it.
+
+### 3.9 Staff/user invite acceptance (`POST /users/invite` → `POST /auth/accept-invite`) — resolves phase-plan gap #1
+
+Gap identified during phase planning: Volume 3 originally designed
+`ActivationToken` (admission/promotion-triggered) and `PasswordResetToken`
+(self-service), but never designed how an *admin-invited* Teacher, Admin,
+or other role sets up their account — a third, genuinely different
+trigger (an admin choosing to add someone), not a self-service request or
+an admissions/promotion event. Resolved by adding `UserInviteToken`
+(schema, this pass): same `SingleUseTokenStatus` lifecycle as the other
+two single-use tokens, but school-scoped (unlike `PasswordResetToken`,
+which is identity-only) — because the thing being granted, a `UserSchool`
+membership, is itself school-scoped, and expiry is 7 days (matching
+`ActivationToken`'s reasoning — enough time for someone to actually see
+and act on an email).
+
+An invite carries an `invitedEmail` and a `role` (which `UserSchoolRole`
+it will grant), set by the inviting admin. Claiming it via
+`POST /auth/accept-invite` has **two distinct paths**, not one, because
+the invited email may or may not already belong to a platform identity:
+
+1. **`invitedEmail` matches no existing `User`:** the invite is claimed by
+   setting a password in the same request — this one action creates the
+   `User` **and** the `UserSchool` row together, atomically, then marks
+   the token `Used` and sets `UserInviteToken.userId`.
+2. **`invitedEmail` matches an existing `User`** (e.g. someone who is
+   already a Parent at this school, now separately being invited as a
+   Teacher — the exact dual-role case `UserSchool`'s own unique constraint
+   was designed to allow, per Volume 2): the invite is claimed by logging
+   in as that existing user, which then only needs to create the new
+   `UserSchool` row — no second password, no duplicate identity.
+
+An admin cancelling a not-yet-claimed invite sets `status = Revoked` — the
+same value already used for this purpose on `ActivationToken`, not a new
+concept. Resending an invite (if someone's invite expired before they
+acted on it) follows the same "revoke the old Pending one first" rule
+already established for both `ActivationToken` and `PasswordResetToken` in
+this document, applied a third time rather than invented anew.
 
 ---
 
