@@ -5,6 +5,13 @@ on:
   pull_request:
   workflow_dispatch: # allows a manual re-run from the Actions tab
 
+# Cancel a still-running CI run for the same branch/PR when a newer push
+# arrives, instead of letting both finish - avoids burning Actions minutes
+# on a superseded commit (relevant now that we've seen a budget block once).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest
