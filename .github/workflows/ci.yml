@@ -12,6 +12,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Least-privilege default: this workflow only ever reads the repo (checkout,
+# validate, format-check) - it never needs to write anything back.
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
