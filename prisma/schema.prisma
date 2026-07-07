@@ -1,0 +1,1328 @@
+// ============================================================================
+// School Management Platform — Volume 2: Database Architecture
+// ============================================================================
+//
+// CROSS-CUTTING DESIGN NOTES (apply to the whole file, not repeated per model)
+//
+// 1. UUID v7: CONFIRMED — the target Supabase project runs Postgres 17.6,
+//    which has no native `uuidv7()` (that lands in Postgres 18). Every `id`
+//    field is therefore declared as plain `String @id @db.Uuid` with NO
+//    database-level default at all. UUIDv7 values are generated in
+//    application code (the `uuidv7` npm package) at insert time and passed
+//    explicitly to Prisma on every `.create()` call. This must be enforced
+//    consistently — e.g. via a shared `createId()` helper used by every
+//    repository/service, or a Prisma Client `$extends` query extension that
+//    populates `id` automatically on create — otherwise a missed call site
+//    will fail with a NOT NULL violation instead of silently doing the
+//    wrong thing, which is the safer failure mode. FLAG: decide which of
+//    those two mechanisms to use in Volume 3 or the implementation phase.
+//
+// 2. Tenant isolation: schoolId is denormalized onto every school-owned
+//    table directly (even where it's also reachable transitively through
+//    another FK, e.g. GradeSubject -> Grade -> School).
+//    DECIDED: application-level enforcement, not Postgres RLS, for launch.
+//    A Prisma Client extension (or equivalent middleware) automatically
+//    injects `where: { schoolId }` into every query on a tenant-owned
+//    model, sourced from the authenticated request's resolved active-school
+//    context (never from client-supplied input) — so tenant scoping can't
+//    be forgotten at an individual call site. Full design of that
+//    extension and how the active-school context is resolved per request
+//    belongs in Volume 3 (Authentication & Authorization).
+//    RLS is deferred, not rejected: it's documented as a Volume 6
+//    (hardening) option, and adding it later is a pure additive migration
+//    (new `CREATE POLICY` statements), not a schema change — safe to defer
+//    past launch precisely because schoolId is already denormalized onto
+//    every table now, which is the only part of this decision that
+//    actually had to be made at the schema stage.
+//
+// 3. Audit columns (createdBy/updatedBy/deletedBy) are plain `String? @db.Uuid`
+//    columns WITHOUT a Prisma relation to User. If they were real relations,
+//    User would need 3+ named back-relations per model in this schema (60+
+//    total) which is unwieldy and not useful in practice. Business-meaningful
+//    "who" fields (Application.submittedBy, Announcement.author, File.uploader,
+//    etc.) DO get real relations — see individual models.
+//
+// 4. Soft delete is NOT universal. Convention rule applied: entities whose
+//    own status enum already includes terminal/lifecycle end-states
+//    (Application, StudentEnrollment, ActivationToken) do NOT also get
+//    deletedAt — a second "is this gone" signal on top of a status enum
+//    creates ambiguity about which one is authoritative. Immutable logs
+//    (AuditLog, Notification, ApplicationStatusHistory) never get soft
+//    delete either, since retries/audit trails require the row to persist.
+//    Pure child rows with no independent meaning outside their parent
+//    (ApplicationSubject, ApplicationDocument, ApplicationParent,
+//    AnnouncementAudience, EventAudience, EventAttachment) are hard
+//    delete/replace, not soft-deleted. Everything else follows the
+//    universal deletedAt/deletedBy convention. Flagged per-model below.
+//
+// 5. Financial records (Invoice, Payment) are never soft-deleted. A ledger
+//    row must never disappear, even logically — corrections happen via
+//    status transitions (Cancelled/Waived/Refunded) or a new compensating
+//    record, never row deletion.
+//
+// 6. PARTIAL UNIQUE INDEXES: Prisma's schema DSL has no syntax for a
+//    filtered/partial unique index (`CREATE UNIQUE INDEX ... WHERE ...`).
+//    Every `@@unique` below on a soft-deletable table is written as a
+//    normal Prisma unique constraint, but must be hand-edited in the
+//    generated migration SQL to add `WHERE deleted_at IS NULL` (via
+//    `prisma migrate dev --create-only`, then edit before applying).
+//    Full list of indexes needing this treatment is in APPENDIX A at the
+//    bottom of this file. This is the single most important thing to get
+//    right operationally — without it, a soft-deleted row (e.g. a removed
+//    parent's email) permanently blocks recreating that value.
+//
+// 7. CHECK constraints (e.g. "exactly one of gradeId/subjectId/classId is
+//    set on AnnouncementAudience, matching audienceType") also have no
+//    Prisma schema syntax and must be added by hand in migration SQL.
+//    Listed in APPENDIX B.
+//
+// 8. No @@map / @map (snake_case DB column naming) applied. Schema and DB
+//    columns are both camelCase. This is cosmetic and non-structural to
+//    change later (it doesn't touch application code, since Prisma Client
+//    keeps camelCase field names regardless) — flagging as a preference
+//    question, not an architecture question.
+//
+// 9. `Json` fields appear in exactly three places (Payment.providerResponse,
+//    Notification.providerResponse, AuditLog.beforeData/afterData) — all
+//    are opaque third-party/point-in-time payloads that cannot be modeled
+//    as a fixed relational shape, not structured domain data. Everything
+//    else in this schema is a real column or a real table.
+//
+// See APPENDIX C at the bottom for the full list of open questions/flagged
+// assumptions gathered in one place.
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum UserStatus {
+  Active
+  Inactive
+  Suspended
+}
+
+enum SchoolStatus {
+  Active
+  Inactive
+  Suspended
+}
+
+enum UserSchoolRole {
+  Admin
+  Teacher
+  Parent
+  Student
+}
+
+enum UserSchoolStatus {
+  Active
+  Inactive
+  Suspended
+}
+
+enum AcademicYearStatus {
+  Upcoming
+  Active
+  Closed
+}
+
+enum EnrollmentStatus {
+  Pending
+  Active
+  Promoted
+  Graduated
+  Suspended
+  Withdrawn
+  Expelled
+  Archived
+}
+
+enum Gender {
+  Male
+  Female
+  Other
+  PreferNotToSay
+}
+
+// FLAG: brief only said "collect Gender" without specifying options — this
+// enum is an assumption. If the school wants free text instead, or different
+// options, this is a one-line change (low risk either way).
+
+enum ParentRelationship {
+  Mother
+  Father
+  Guardian
+  Grandparent
+  LegalGuardian
+  EmergencyContact
+}
+
+enum ActivationTriggerType {
+  NewAdmission
+  GradePromotion
+}
+
+enum ActivationTokenStatus {
+  Pending
+  Used
+  Expired
+  Revoked
+}
+
+enum ApplicationStatus {
+  Pending
+  Paid
+  WaitingForProofOfPayment
+  Approved
+  Rejected
+  Archived
+}
+
+enum ApplicationDocumentType {
+  LearnerId
+  ParentId
+  PreviousSchoolReport
+  Other
+}
+
+enum InvoiceType {
+  Registration
+  Monthly
+  Other
+}
+
+enum InvoiceStatus {
+  Unpaid
+  PartiallyPaid
+  Paid
+  Waived
+  Cancelled
+  Overdue
+}
+
+enum PaymentProvider {
+  Paystack
+  EFT
+}
+
+enum PaymentStatus {
+  Pending
+  Success
+  Failed
+  Refunded
+}
+
+enum NotificationChannel {
+  SMS
+  Email
+  InApp
+}
+
+enum NotificationStatus {
+  Pending
+  Sent
+  Failed
+}
+
+enum AudienceType {
+  Grade
+  Subject
+  Class
+}
+
+enum AuditAction {
+  Create
+  Update
+  Delete
+  Login
+  Logout
+  Approve
+  Reject
+  Other
+}
+
+// ============================================================================
+// TENANCY — School, SchoolSettings, User, UserSchool
+// ============================================================================
+
+model School {
+  id                    String       @id @db.Uuid
+  name                  String
+  code                  String // unique platform-wide; FLAG: immutability once student numbers are
+  // issued has no Prisma-level enforcement — must be a BEFORE UPDATE trigger or an
+  // application-layer check (see APPENDIX B). No student rows exist yet? then code
+  // may still change; that check must inspect existing Student rows for this school.
+  logoFileId            String?      @db.Uuid
+  addressLine1          String?
+  addressLine2          String?
+  city                  String?
+  region                String?
+  postalCode            String?
+  country               String?
+  phone                 String?
+  email                 String?
+  timezone              String // IANA name, e.g. "Africa/Johannesburg"
+  language              String // BCP-47, e.g. "en-ZA"
+  currency              String       @db.VarChar(3) // ISO 4217, e.g. "ZAR"
+  defaultAcademicYearId String?      @db.Uuid // nullable: chicken/egg — School must exist
+  // before its first AcademicYear can be created, so this is set after the fact.
+  status                SchoolStatus @default(Active)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  logo                File?         @relation("SchoolLogo", fields: [logoFileId], references: [id])
+  defaultAcademicYear AcademicYear? @relation("SchoolDefaultAcademicYear", fields: [defaultAcademicYearId], references: [id])
+
+  settings               SchoolSettings?
+  userSchools            UserSchool[]
+  academicYears          AcademicYear[]          @relation("SchoolAcademicYears")
+  grades                 Grade[]
+  subjects               Subject[]
+  gradeSubjects          GradeSubject[]
+  classes                Class[]
+  students               Student[]
+  parents                Parent[]
+  parentStudents         ParentStudent[]
+  enrollments            StudentEnrollment[]
+  teacherAssignments     TeacherAssignment[]
+  activationTokens       ActivationToken[]
+  applications           Application[]
+  invoices               Invoice[]
+  payments               Payment[]
+  homework               Homework[]
+  homeworkCorrections    HomeworkCorrection[]
+  announcements          Announcement[]
+  events                 Event[]
+  notifications          Notification[]
+  files                  File[]                  @relation("FileSchool")
+  auditLogs              AuditLog[]
+  studentNumberSequences StudentNumberSequence[]
+
+  @@unique([code]) // partial — see APPENDIX A
+  @@index([status])
+}
+
+model SchoolSettings {
+  // No soft delete: this is a 1:1 config row that lives and dies with its
+  // School; it has no independent lifecycle worth tracking separately.
+  id       String @id @db.Uuid
+  schoolId String @unique @db.Uuid
+
+  feePolicyBlocksAccess   Boolean  @default(false)
+  allowEftProofOfPayment  Boolean  @default(true)
+  registrationFeeAmount   Decimal? @db.Decimal(12, 2)
+  registrationFeeCurrency String?  @db.VarChar(3)
+  academicYearStartMonth  Int? // 1-12, drives when the year-end promotion job runs
+  feeReminderDaysBefore   Int      @default(5)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?  @db.Uuid
+  updatedBy String?  @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  // Identity only — no schoolId here on purpose (see UserSchool). A single
+  // person (e.g. a parent with children at two schools) is one User row.
+  id           String     @id @db.Uuid
+  email        String
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String?
+  status       UserStatus @default(Active)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  userSchools UserSchool[]
+
+  studentProfile Student? // set only if this User IS a student (Grade 8+, or promoted)
+  parentProfile  Parent? // set if this User IS a parent
+
+  submittedApplications Application[]       @relation("ApplicationSubmitter")
+  applicationNotes      ApplicationNote[]   @relation("ApplicationNoteAuthor")
+  teacherAssignments    TeacherAssignment[] @relation("TeacherAssignments")
+  authoredAnnouncements Announcement[]      @relation("AnnouncementAuthor")
+  authoredEvents        Event[]             @relation("EventAuthor")
+  uploadedFiles         File[]              @relation("FileUploader")
+  notifications         Notification[]      @relation("NotificationRecipient")
+  auditLogEntries       AuditLog[]          @relation("AuditActor")
+
+  @@unique([email]) // partial — see APPENDIX A
+}
+
+model UserSchool {
+  id       String           @id @db.Uuid
+  userId   String           @db.Uuid
+  schoolId String           @db.Uuid
+  role     UserSchoolRole
+  status   UserSchoolStatus @default(Active)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  // Unique on (userId, schoolId, role) rather than just (userId, schoolId):
+  // a person can legitimately hold two roles at the same school (e.g. a
+  // teacher whose own child is also enrolled there — Teacher + Parent).
+  @@unique([userId, schoolId, role]) // partial — see APPENDIX A
+  @@index([schoolId, role])
+  @@index([userId])
+}
+
+// ============================================================================
+// ACADEMIC STRUCTURE — AcademicYear, Grade, Subject, GradeSubject, Class
+// ============================================================================
+
+model AcademicYear {
+  id        String             @id @db.Uuid
+  schoolId  String             @db.Uuid
+  year      Int // calendar year the academic year starts in, e.g. 2026
+  startDate DateTime?          @db.Date
+  endDate   DateTime?          @db.Date
+  status    AcademicYearStatus @default(Upcoming)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school                  School   @relation("SchoolAcademicYears", fields: [schoolId], references: [id], onDelete: Restrict)
+  schoolsDefaultingToThis School[] @relation("SchoolDefaultAcademicYear")
+
+  gradeSubjects          GradeSubject[]
+  classes                Class[]
+  enrollments            StudentEnrollment[]
+  teacherAssignments     TeacherAssignment[]
+  applications           Application[]
+  studentNumberSequences StudentNumberSequence[]
+
+  @@unique([schoolId, year]) // partial — see APPENDIX A
+  @@index([schoolId, status])
+}
+
+model Grade {
+  id       String @id @db.Uuid
+  schoolId String @db.Uuid
+  name     String // e.g. "Grade 5", "Grade 12"
+  level    Int // numeric, comparable ordering (5, 12, ...). Activation Trigger B
+  // ("promotion crossing Grade 7 -> Grade 8") is implemented by comparing
+  // `level`, never by parsing/comparing the `name` string.
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  gradeSubjects         GradeSubject[]
+  classes               Class[]
+  enrollments           StudentEnrollment[]
+  teacherAssignments    TeacherAssignment[]
+  applications          Application[]
+  announcementAudiences AnnouncementAudience[]
+  eventAudiences        EventAudience[]
+
+  @@unique([schoolId, name]) // partial — see APPENDIX A
+  @@index([schoolId, level])
+}
+
+model Subject {
+  id       String  @id @db.Uuid
+  schoolId String  @db.Uuid
+  name     String
+  code     String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  gradeSubjects         GradeSubject[]
+  teacherAssignments    TeacherAssignment[]
+  applicationSubjects   ApplicationSubject[]
+  announcementAudiences AnnouncementAudience[]
+  eventAudiences        EventAudience[]
+
+  @@unique([schoolId, name]) // partial — see APPENDIX A
+}
+
+model GradeSubject {
+  // Which subjects a grade offers, scoped per academic year because the
+  // brief states offerings "can change yearly" (e.g. Business Studies added
+  // to Grade 10 starting a specific year). FLAG: brief's own example just
+  // said "e.g. GradeSubject" without specifying year-scoping — if subject
+  // offerings are actually meant to be year-independent, drop academicYearId
+  // and the unique constraint below collapses to (gradeId, subjectId).
+  id             String @id @db.Uuid
+  schoolId       String @db.Uuid
+  gradeId        String @db.Uuid
+  subjectId      String @db.Uuid
+  academicYearId String @db.Uuid
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  grade        Grade        @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  subject      Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+
+  @@unique([gradeId, subjectId, academicYearId]) // partial — see APPENDIX A
+  @@index([schoolId])
+}
+
+model Class {
+  // FLAG: the brief only asked for StudentEnrollment.classId as a nullable,
+  // "future-ready" column — it did not ask for a full Class model. I added
+  // this minimal table anyway because "classId, nullable" with no backing
+  // table is itself a structural gap that would need a migration later to
+  // add the FK target, contradicting "should not need structural changes
+  // later." If you intended classId to remain a bare placeholder column
+  // with no table at all for now, this model (and the FK below) can be
+  // stripped back down.
+  id             String @id @db.Uuid
+  schoolId       String @db.Uuid
+  academicYearId String @db.Uuid
+  gradeId        String @db.Uuid
+  name           String // e.g. "8A"
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  grade        Grade        @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+
+  enrollments           StudentEnrollment[]
+  announcementAudiences AnnouncementAudience[]
+  eventAudiences        EventAudience[]
+
+  @@unique([schoolId, academicYearId, gradeId, name]) // partial — see APPENDIX A
+}
+
+// ============================================================================
+// STUDENTS & PARENTS
+// ============================================================================
+
+model Student {
+  id            String   @id @db.Uuid
+  schoolId      String   @db.Uuid
+  userId        String?  @unique @db.Uuid // NULL until activated (Grades 5-7 never get one)
+  studentNumber String // {schoolCode}-{admissionYear}-{6-digit seq}, see StudentNumberSequence
+  firstName     String
+  lastName      String
+  dateOfBirth   DateTime @db.Date
+  gender        Gender
+
+  // FLAG (added, not explicitly requested): email/phone captured at
+  // admission time, used ONLY for pre-activation notifications sent
+  // directly to the student per the brief's activation clause "(and to
+  // student directly if they have verified contact info on file)". Once
+  // userId is set, User.email/User.phone become authoritative instead.
+  // No verification-state tracking (emailVerifiedAt etc.) is modeled yet —
+  // flagging that as a gap if OTP-style verification is wanted later.
+  email                 String?
+  phone                 String?
+  medicalInformation    String? @db.Text
+  emergencyContactName  String?
+  emergencyContactPhone String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  parentStudents           ParentStudent[]
+  enrollments              StudentEnrollment[]
+  activationTokens         ActivationToken[]
+  invoices                 Invoice[]
+  resultingFromApplication Application?        @relation("ApplicationResult")
+
+  // Portal access = derived, not stored. A Student may log in only when ALL
+  // of the following are true (computed at request/service time, never a
+  // cached boolean column that could drift out of sync):
+  //   1. userId IS NOT NULL (activated)
+  //   2. an Application resulting in this student has status = Approved
+  //   3. the Registration Invoice for this student has status = Paid
+  //   4. the current-year StudentEnrollment.status = Active
+  @@unique([studentNumber]) // partial — see APPENDIX A. Globally unique by
+  // construction since the format embeds School.code, which is itself
+  // platform-unique and immutable once numbers are issued.
+  @@index([schoolId])
+}
+
+model StudentNumberSequence {
+  // Concurrency-safe counter, one row per (school, academic year). Never
+  // MAX()+1. Application layer must increment via a single atomic statement:
+  //   INSERT INTO student_number_sequence (school_id, academic_year_id, last_value)
+  //   VALUES ($1, $2, 1)
+  //   ON CONFLICT (school_id, academic_year_id)
+  //   DO UPDATE SET last_value = student_number_sequence.last_value + 1
+  //   RETURNING last_value;
+  // This is atomic under Postgres's row-level guarantees — no SELECT...FOR
+  // UPDATE or app-level locking needed, and safe under simultaneous approvals.
+  // No soft delete: this is an internal counter, not a business record.
+  id             String @id @db.Uuid
+  schoolId       String @db.Uuid
+  academicYearId String @db.Uuid
+  lastValue      Int    @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+
+  @@unique([schoolId, academicYearId])
+}
+
+model Parent {
+  // firstName/lastName/phone/email intentionally live on User (identity),
+  // not duplicated here — one Parent+User pair can link to N children via
+  // ParentStudent, satisfying "no duplicated parent data across children."
+  id           String  @id @db.Uuid
+  schoolId     String  @db.Uuid
+  userId       String  @unique @db.Uuid // required — every Parent always has a User
+  occupation   String?
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  region       String?
+  postalCode   String?
+  country      String?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  parentStudents ParentStudent[]
+
+  @@index([schoolId])
+}
+
+model ParentStudent {
+  id           String             @id @db.Uuid
+  schoolId     String             @db.Uuid
+  parentId     String             @db.Uuid
+  studentId    String             @db.Uuid
+  relationship ParentRelationship
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  parent  Parent  @relation(fields: [parentId], references: [id], onDelete: Restrict)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@unique([parentId, studentId]) // partial — see APPENDIX A. One relationship
+  // type per parent-student pair (a parent is either "Mother" or
+  // "EmergencyContact" for a given child, not both simultaneously as two rows).
+  @@index([studentId])
+  @@index([parentId])
+}
+
+model StudentEnrollment {
+  // No soft delete: EnrollmentStatus already models every lifecycle
+  // end-state (Graduated/Withdrawn/Expelled/Archived/...) — adding
+  // deletedAt on top would create two competing "is this still relevant"
+  // signals. A row created by pure data-entry error is a rare hard-delete,
+  // not a modeled soft-delete flow.
+  id             String           @id @db.Uuid
+  schoolId       String           @db.Uuid
+  studentId      String           @db.Uuid
+  academicYearId String           @db.Uuid
+  gradeId        String           @db.Uuid
+  classId        String?          @db.Uuid // nullable, future-ready — see Class model note
+  status         EnrollmentStatus @default(Pending)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?  @db.Uuid
+  updatedBy String?  @db.Uuid
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student      Student      @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  grade        Grade        @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  class        Class?       @relation(fields: [classId], references: [id], onDelete: SetNull)
+
+  @@unique([studentId, academicYearId]) // one enrollment row per student per year
+  @@index([schoolId, gradeId, academicYearId])
+  @@index([studentId])
+}
+
+// ============================================================================
+// ACTIVATION — two independent triggers (new Grade 8-12 admission, and
+// Grade 7 -> Grade 8 promotion of an existing no-User student)
+// ============================================================================
+
+model ActivationToken {
+  // No soft delete: ActivationTokenStatus is itself the lifecycle.
+  id          String                @id @db.Uuid
+  schoolId    String                @db.Uuid
+  studentId   String                @db.Uuid
+  userId      String?               @db.Uuid // set once claimed and the User is created/linked
+  triggerType ActivationTriggerType
+  tokenHash   String // store only a hash, never the raw token
+  status      ActivationTokenStatus @default(Pending)
+  expiresAt   DateTime
+  usedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  createdBy String?  @db.Uuid
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  // FLAG / APPENDIX B: app logic must revoke/expire any prior Pending token
+  // for a student before issuing a new one; a partial unique index on
+  // (studentId) WHERE status = 'Pending' is recommended to enforce "at most
+  // one active activation token per student" at the DB level too.
+
+  @@unique([tokenHash])
+  @@index([studentId, status])
+}
+
+// ============================================================================
+// TEACHERS
+// ============================================================================
+
+model TeacherAssignment {
+  // FLAG: no separate Teacher entity exists — a teacher is simply a User
+  // with a Teacher UserSchool row; the brief gave Student/Parent extra
+  // profile fields but never specified teacher-specific fields (employee
+  // number, qualifications, etc). If those are needed, add a Teacher
+  // extension table analogous to Student/Parent later — this table's
+  // teacherId (-> User) would be unaffected.
+  id             String @id @db.Uuid
+  schoolId       String @db.Uuid
+  teacherId      String @db.Uuid // User.id
+  gradeId        String @db.Uuid
+  subjectId      String @db.Uuid
+  academicYearId String @db.Uuid
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school       School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  teacher      User         @relation("TeacherAssignments", fields: [teacherId], references: [id], onDelete: Restrict)
+  grade        Grade        @relation(fields: [gradeId], references: [id], onDelete: Restrict)
+  subject      Subject      @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+
+  homework Homework[]
+
+  @@unique([teacherId, gradeId, subjectId, academicYearId]) // partial — see APPENDIX A
+  @@index([schoolId, academicYearId])
+}
+
+// ============================================================================
+// HOMEWORK
+// ============================================================================
+
+model Homework {
+  id                  String  @id @db.Uuid
+  schoolId            String  @db.Uuid
+  teacherAssignmentId String  @db.Uuid // implies teacher + grade + subject + year at once
+  fileId              String  @db.Uuid
+  title               String?
+  description         String? @db.Text
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school            School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  teacherAssignment TeacherAssignment @relation(fields: [teacherAssignmentId], references: [id], onDelete: Restrict)
+  file              File              @relation("HomeworkFile", fields: [fileId], references: [id], onDelete: Restrict)
+
+  corrections HomeworkCorrection[]
+
+  // Visibility to a given student is a query-time join (their current
+  // Active StudentEnrollment for this academicYear+grade), never a stored
+  // per-student row — matching "homework references StudentEnrollment
+  // context, not a static/stale Student.grade field" (Student has no grade
+  // column at all; it only ever exists inside StudentEnrollment).
+  @@index([schoolId, teacherAssignmentId])
+}
+
+model HomeworkCorrection {
+  // FLAG: assumed one correction memo per homework (uploading a new one
+  // replaces/updates this row, not append-only versions). If a history of
+  // memo revisions is wanted, drop the @@unique below and add a version
+  // field / "latest" flag instead.
+  id         String @id @db.Uuid
+  schoolId   String @db.Uuid
+  homeworkId String @db.Uuid
+  fileId     String @db.Uuid
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school   School   @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  homework Homework @relation(fields: [homeworkId], references: [id], onDelete: Restrict)
+  file     File     @relation("HomeworkCorrectionFile", fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@unique([homeworkId]) // partial — see APPENDIX A
+}
+
+// ============================================================================
+// ANNOUNCEMENTS & EVENTS
+// ============================================================================
+
+model Announcement {
+  id            String  @id @db.Uuid
+  schoolId      String  @db.Uuid
+  authorId      String  @db.Uuid // User (teacher or admin) who created it
+  title         String
+  message       String  @db.Text
+  isWholeSchool Boolean @default(false) // true = no AnnouncementAudience rows needed
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school    School                 @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  author    User                   @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  audiences AnnouncementAudience[]
+
+  @@index([schoolId, isWholeSchool])
+}
+
+model AnnouncementAudience {
+  // No soft delete: a pure targeting row with no meaning outside its
+  // Announcement — untargeting a grade means deleting this row, not
+  // preserving a soft-deleted ghost of it.
+  id             String       @id @db.Uuid
+  announcementId String       @db.Uuid
+  audienceType   AudienceType
+  gradeId        String?      @db.Uuid
+  subjectId      String?      @db.Uuid
+  classId        String?      @db.Uuid
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?  @db.Uuid
+
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  grade        Grade?       @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  subject      Subject?     @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  class        Class?       @relation(fields: [classId], references: [id], onDelete: Cascade)
+  // APPENDIX B: CHECK constraint needed — exactly one of gradeId/subjectId/
+  // classId must be non-null, and it must match audienceType.
+
+  @@index([announcementId])
+  @@index([gradeId])
+  @@index([subjectId])
+  @@index([classId])
+}
+
+model Event {
+  id            String    @id @db.Uuid
+  schoolId      String    @db.Uuid
+  authorId      String    @db.Uuid
+  title         String
+  description   String    @db.Text
+  eventDate     DateTime  @db.Date
+  eventTime     DateTime? @db.Time
+  isWholeSchool Boolean   @default(false)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school      School            @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  author      User              @relation("EventAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  audiences   EventAudience[]
+  attachments EventAttachment[]
+
+  @@index([schoolId, eventDate])
+}
+
+model EventAudience {
+  // No soft delete — same reasoning as AnnouncementAudience.
+  id           String       @id @db.Uuid
+  eventId      String       @db.Uuid
+  audienceType AudienceType
+  gradeId      String?      @db.Uuid
+  subjectId    String?      @db.Uuid
+  classId      String?      @db.Uuid
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?  @db.Uuid
+
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  grade   Grade?   @relation(fields: [gradeId], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  class   Class?   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  // APPENDIX B: same CHECK constraint requirement as AnnouncementAudience.
+
+  @@index([eventId])
+  @@index([gradeId])
+  @@index([subjectId])
+  @@index([classId])
+}
+
+model EventAttachment {
+  // No soft delete — pure join row, no meaning outside its Event.
+  id      String @id @db.Uuid
+  eventId String @db.Uuid
+  fileId  String @db.Uuid
+
+  createdAt DateTime @default(now())
+  createdBy String?  @db.Uuid
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  file  File  @relation("EventAttachmentFile", fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, fileId])
+}
+
+// ============================================================================
+// ADMISSIONS / APPLICATIONS
+// ============================================================================
+
+model Application {
+  // No soft delete: ApplicationStatus (including Rejected/Archived) already
+  // models every terminal state — see cross-cutting note #4.
+  id                String            @id @db.Uuid
+  schoolId          String            @db.Uuid
+  academicYearId    String            @db.Uuid
+  gradeAppliedForId String            @db.Uuid
+  status            ApplicationStatus @default(Pending)
+
+  studentFirstName      String
+  studentLastName       String
+  studentDateOfBirth    DateTime @db.Date
+  studentGender         Gender
+  currentSchool         String?
+  medicalInformation    String?  @db.Text
+  emergencyContactName  String?
+  emergencyContactPhone String?
+
+  submittedByUserId  String? @db.Uuid // nullable: an applicant may not have a User yet
+  resultingStudentId String? @unique @db.Uuid // set once Approved and Student is created
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?  @db.Uuid
+  updatedBy String?  @db.Uuid
+
+  school           School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  academicYear     AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  gradeAppliedFor  Grade        @relation(fields: [gradeAppliedForId], references: [id], onDelete: Restrict)
+  submittedBy      User?        @relation("ApplicationSubmitter", fields: [submittedByUserId], references: [id], onDelete: SetNull)
+  resultingStudent Student?     @relation("ApplicationResult", fields: [resultingStudentId], references: [id], onDelete: SetNull)
+
+  parents       ApplicationParent[]
+  subjects      ApplicationSubject[]
+  documents     ApplicationDocument[]
+  statusHistory ApplicationStatusHistory[]
+  notes         ApplicationNote[]
+  invoices      Invoice[]
+
+  @@index([schoolId, status])
+}
+
+model ApplicationParent {
+  // No soft delete: pure child row edited/replaced during the multi-step
+  // admissions form, no independent meaning outside its Application.
+  id            String             @id @db.Uuid
+  applicationId String             @db.Uuid
+  firstName     String
+  lastName      String
+  phone         String
+  email         String
+  address       String?
+  occupation    String?
+  relationship  ParentRelationship
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+}
+
+model ApplicationSubject {
+  // No soft delete — pure join row (subjects the applicant needs help
+  // with), scoped to the grade applied for.
+  id            String @id @db.Uuid
+  applicationId String @db.Uuid
+  subjectId     String @db.Uuid
+
+  createdAt DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+
+  @@unique([applicationId, subjectId])
+}
+
+model ApplicationDocument {
+  // No soft delete — pure child row; a re-uploaded document replaces this
+  // row's fileId (or the row is deleted and re-created), not soft-deleted.
+  id            String                  @id @db.Uuid
+  applicationId String                  @db.Uuid
+  fileId        String                  @db.Uuid
+  documentType  ApplicationDocumentType
+
+  createdAt DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  file        File        @relation("ApplicationDocumentFile", fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId])
+}
+
+model ApplicationStatusHistory {
+  // No soft delete: immutable timeline/audit trail by definition.
+  id            String             @id @db.Uuid
+  applicationId String             @db.Uuid
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  changedBy     String?            @db.Uuid // null = system/automated transition (e.g. payment webhook)
+  changedAt     DateTime           @default(now())
+  note          String?            @db.Text
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, changedAt])
+}
+
+model ApplicationNote {
+  // Soft delete IS allowed here (unlike its Application siblings above) —
+  // these are user-authored admin notes, not a system-generated log, so
+  // "an admin added this by mistake and wants it gone" is a legitimate case.
+  id            String @id @db.Uuid
+  applicationId String @db.Uuid
+  authorId      String @db.Uuid
+  note          String @db.Text
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  author      User        @relation("ApplicationNoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([applicationId])
+}
+
+// ============================================================================
+// FINANCIAL — Invoice (owed) vs Payment (an attempt to settle), never
+// storing card data, only provider references/tokens.
+// ============================================================================
+
+model Invoice {
+  // No soft delete — see cross-cutting note #5 (financial immutability).
+  // Enrollment status and invoice status are deliberately independent;
+  // whether an overdue invoice affects portal access is governed by
+  // SchoolSettings.feePolicyBlocksAccess, never hardcoded here.
+  id            String        @id @db.Uuid
+  schoolId      String        @db.Uuid
+  studentId     String        @db.Uuid
+  applicationId String?       @db.Uuid // set for Registration invoices tied to an admission
+  type          InvoiceType
+  description   String?
+  amount        Decimal       @db.Decimal(12, 2)
+  currency      String        @db.VarChar(3)
+  dueDate       DateTime      @db.Date
+  status        InvoiceStatus @default(Unpaid)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?  @db.Uuid
+  updatedBy String?  @db.Uuid
+
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  student     Student      @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  application Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+
+  payments Payment[]
+
+  @@index([schoolId, studentId, status])
+  @@index([dueDate])
+}
+
+model Payment {
+  // No soft delete — see cross-cutting note #5. One invoice can have zero,
+  // one, or several Payment attempts (partial payments, retries, failures,
+  // waivers) — this table IS that history, so nothing here is ever removed.
+  id                   String          @id @db.Uuid
+  schoolId             String          @db.Uuid
+  invoiceId            String          @db.Uuid
+  provider             PaymentProvider
+  providerReference    String? // Paystack transaction reference; null for EFT until reconciled
+  amount               Decimal         @db.Decimal(12, 2)
+  currency             String          @db.VarChar(3)
+  status               PaymentStatus   @default(Pending)
+  paidAt               DateTime?
+  proofOfPaymentFileId String?         @db.Uuid // EFT only
+  reviewedBy           String?         @db.Uuid // admin who approved/rejected an EFT proof
+  reviewedAt           DateTime?
+  reviewNote           String?         @db.Text
+  providerResponse     Json? // opaque Paystack/webhook payload — see cross-cutting note #9
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?  @db.Uuid
+  updatedBy String?  @db.Uuid
+
+  school             School  @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  invoice            Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  proofOfPaymentFile File?   @relation("PaymentProofFile", fields: [proofOfPaymentFileId], references: [id], onDelete: SetNull)
+
+  // NEVER store card number / CVV / expiry — providerReference /
+  // providerResponse are the only payment-instrument data held here.
+  @@index([schoolId, invoiceId])
+  @@index([providerReference])
+}
+
+// ============================================================================
+// NOTIFICATIONS
+// ============================================================================
+
+model Notification {
+  // No soft delete — see cross-cutting note #4 (immutable, retryable log).
+  id       String @id @db.Uuid
+  schoolId String @db.Uuid
+
+  // FLAG (added beyond the brief's literal field list): recipientUserId is
+  // nullable and paired with raw recipientEmail/recipientPhone, because the
+  // activation flow must notify a student directly who has no User yet
+  // (see Student.email/phone above). App-layer invariant: at least one of
+  // recipientUserId or (recipientEmail/recipientPhone) must be set.
+  recipientUserId String? @db.Uuid
+  recipientEmail  String?
+  recipientPhone  String?
+
+  channel          NotificationChannel
+  title            String
+  message          String              @db.Text
+  status           NotificationStatus  @default(Pending)
+  retries          Int                 @default(0)
+  providerResponse Json?
+  sentAt           DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  createdBy String?  @db.Uuid
+
+  school    School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  recipient User?  @relation("NotificationRecipient", fields: [recipientUserId], references: [id], onDelete: SetNull)
+
+  // FLAG: no traceability FK back to "what triggered this" (which Homework /
+  // Announcement / Event / Invoice). Brief's spec for Notification listed
+  // exact fields and didn't ask for this; flagging as a gap if you want to
+  // query "all notifications about Homework X" later — would need a
+  // nullable sourceType + sourceId pair added.
+  @@index([schoolId, status])
+  @@index([recipientUserId])
+}
+
+// ============================================================================
+// FILES — metadata only; actual bytes live in Supabase Storage, private by
+// default.
+// ============================================================================
+
+model File {
+  id          String   @id @db.Uuid
+  schoolId    String   @db.Uuid
+  uploaderId  String   @db.Uuid
+  fileName    String
+  mimeType    String
+  size        Int // bytes
+  storagePath String // Supabase Storage object key — never a public URL
+  uploadedAt  DateTime @default(now())
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  createdBy String?   @db.Uuid
+  updatedBy String?   @db.Uuid
+  deletedAt DateTime?
+  deletedBy String?   @db.Uuid
+
+  school   School @relation("FileSchool", fields: [schoolId], references: [id], onDelete: Restrict)
+  uploader User   @relation("FileUploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+
+  schoolLogos          School[]              @relation("SchoolLogo")
+  applicationDocuments ApplicationDocument[] @relation("ApplicationDocumentFile")
+  homework             Homework[]            @relation("HomeworkFile")
+  homeworkCorrections  HomeworkCorrection[]  @relation("HomeworkCorrectionFile")
+  eventAttachments     EventAttachment[]     @relation("EventAttachmentFile")
+  paymentProofs        Payment[]             @relation("PaymentProofFile")
+
+  @@unique([storagePath]) // partial — see APPENDIX A
+  @@index([schoolId])
+}
+
+// ============================================================================
+// AUDIT LOG
+// ============================================================================
+
+model AuditLog {
+  // No soft delete — an audit trail that can be deleted is not an audit
+  // trail. beforeData/afterData are Json for the same reason as
+  // Payment/Notification.providerResponse: an arbitrary-shape, point-in-time
+  // snapshot of whatever fields changed on whatever table, which cannot be
+  // modeled as a fixed relational shape without a column explosion.
+  id         String      @id @db.Uuid
+  schoolId   String?     @db.Uuid // nullable: platform-level actions (e.g. creating the School itself) precede a School existing
+  actorId    String?     @db.Uuid // nullable: system/automated actions (cron jobs, webhooks)
+  action     AuditAction
+  entityType String // table/model name, e.g. "Application", "Invoice"
+  entityId   String      @db.Uuid
+  beforeData Json?
+  afterData  Json?
+  ipAddress  String?
+  userAgent  String?
+
+  createdAt DateTime @default(now())
+
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  actor  User?   @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// APPENDIX A — partial unique indexes required
+// (Prisma has no `WHERE` syntax for indexes; hand-edit the generated
+// migration SQL to add `WHERE "deletedAt" IS NULL` to each of these.)
+// ============================================================================
+// School.code
+// User.email
+// UserSchool (userId, schoolId, role)
+// AcademicYear (schoolId, year)
+// Grade (schoolId, name)
+// Subject (schoolId, name)
+// GradeSubject (gradeId, subjectId, academicYearId)
+// Class (schoolId, academicYearId, gradeId, name)
+// Student.studentNumber
+// Student.userId
+// Parent.userId
+// ParentStudent (parentId, studentId)
+// TeacherAssignment (teacherId, gradeId, subjectId, academicYearId)
+// HomeworkCorrection.homeworkId
+// File.storagePath
+//
+// ============================================================================
+// APPENDIX B — constraints/triggers with no Prisma schema syntax, needed in
+// hand-written migration SQL
+// ============================================================================
+// 1. AnnouncementAudience / EventAudience: CHECK that exactly one of
+//    (gradeId, subjectId, classId) is non-null, and that it matches
+//    audienceType.
+// 2. School.code: BEFORE UPDATE trigger (or application-layer check) that
+//    rejects changing `code` once any Student row references this school.
+// 3. ActivationToken: partial unique index on (studentId) WHERE
+//    status = 'Pending', to enforce at most one live activation token per
+//    student at the DB level (in addition to app logic revoking old ones).
+//
+// ============================================================================
+// APPENDIX C — consolidated list of judgment calls made without an explicit
+// answer in the brief (see inline comments above for full reasoning on each)
+// ============================================================================
+// 1. Gender enum options assumed (Male/Female/Other/PreferNotToSay).
+// 2. GradeSubject scoped per AcademicYear (assumed offerings can change
+//    year to year); drop academicYearId if that's not actually wanted.
+// 3. Added a minimal Class model instead of a bare, FK-less classId column.
+// 4. No separate Teacher profile entity — teachers are Users with a
+//    Teacher UserSchool role only.
+// 5. HomeworkCorrection assumes one memo per homework (no version history).
+// 6. Added Student.email/phone + Notification.recipientEmail/recipientPhone
+//    to support notifying a student directly before they have a User —
+//    not explicitly in the brief's field lists for either model.
+// 7. Notification has no FK back to the entity that triggered it
+//    (Homework/Announcement/Event/Invoice) — traceability gap, flagged.
+// 8. Soft-delete included/excluded per model based on the rule in
+//    cross-cutting note #4 — every exclusion is commented at its model.
+// 9. No @@map/@map snake_case column naming applied (cosmetic, low-risk to
+//    add later).
+// 10. UUID v7 generation assumes a `uuid_generate_v7()` SQL function will
+//     exist — confirm Supabase's Postgres version/extension support before
+//     relying on it; app-side generation is the fallback.
+// ============================================================================
