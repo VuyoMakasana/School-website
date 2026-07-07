@@ -172,11 +172,27 @@ enum ActivationTriggerType {
   GradePromotion
 }
 
-enum ActivationTokenStatus {
+// Renamed from ActivationTokenStatus in Volume 3 — PasswordResetToken below
+// is structurally identical (Pending/Used/Expired/Revoked) and reuses this
+// enum rather than duplicating it under a confusingly-scoped name.
+enum SingleUseTokenStatus {
   Pending
   Used
   Expired
   Revoked
+}
+
+enum RefreshTokenStatus {
+  Active
+  Rotated
+  Revoked
+}
+
+enum RefreshTokenRevokedReason {
+  Logout
+  PasswordChange
+  ReuseDetected
+  AdminForced
 }
 
 enum ApplicationStatus {
@@ -288,30 +304,32 @@ model School {
   logo                File?         @relation("SchoolLogo", fields: [logoFileId], references: [id])
   defaultAcademicYear AcademicYear? @relation("SchoolDefaultAcademicYear", fields: [defaultAcademicYearId], references: [id])
 
-  settings               SchoolSettings?
-  userSchools            UserSchool[]
-  academicYears          AcademicYear[]          @relation("SchoolAcademicYears")
-  grades                 Grade[]
-  subjects               Subject[]
-  gradeSubjects          GradeSubject[]
-  classes                Class[]
-  students               Student[]
-  parents                Parent[]
-  parentStudents         ParentStudent[]
-  enrollments            StudentEnrollment[]
-  teacherAssignments     TeacherAssignment[]
-  activationTokens       ActivationToken[]
-  applications           Application[]
-  invoices               Invoice[]
-  payments               Payment[]
-  homework               Homework[]
-  homeworkCorrections    HomeworkCorrection[]
-  announcements          Announcement[]
-  events                 Event[]
-  notifications          Notification[]
-  files                  File[]                  @relation("FileSchool")
-  auditLogs              AuditLog[]
-  studentNumberSequences StudentNumberSequence[]
+  settings                SchoolSettings?
+  userSchools             UserSchool[]
+  academicYears           AcademicYear[]          @relation("SchoolAcademicYears")
+  grades                  Grade[]
+  subjects                Subject[]
+  gradeSubjects           GradeSubject[]
+  classes                 Class[]
+  students                Student[]
+  parents                 Parent[]
+  parentStudents          ParentStudent[]
+  enrollments             StudentEnrollment[]
+  teacherAssignments      TeacherAssignment[]
+  activationTokens        ActivationToken[]
+  applications            Application[]
+  invoices                Invoice[]
+  payments                Payment[]
+  homework                Homework[]
+  homeworkCorrections     HomeworkCorrection[]
+  announcements           Announcement[]
+  events                  Event[]
+  notifications           Notification[]
+  files                   File[]                  @relation("FileSchool")
+  auditLogs               AuditLog[]
+  studentNumberSequences  StudentNumberSequence[]
+  refreshTokensActiveHere RefreshToken[]
+  applicationEditTokens   ApplicationEditToken[]
 
   @@unique([code]) // partial — see APPENDIX A
   @@index([status])
@@ -349,6 +367,24 @@ model User {
   phone        String?
   status       UserStatus @default(Active)
 
+  // Volume 3: bumped to "now" on password change, password reset, or an
+  // admin-forced logout. Any access token with `iat` before this timestamp
+  // is treated as invalid even though its signature and exp are still
+  // valid — this is what makes account-wide forced revocation possible
+  // despite access tokens being stateless JWTs. Checked via a plain indexed
+  // Postgres read per request — see Volume 3 session management section.
+  tokensValidAfter DateTime?
+
+  // Volume 3: login lockout. failedLoginAttempts increments on each failed
+  // password check and resets to 0 on success; on reaching 5, lockedUntil
+  // is set to now + 15 minutes and the counter resets to 0 (so the account
+  // gets a fresh 5 attempts once the lock expires, rather than re-locking
+  // instantly off a stale count). Checked BEFORE password verification —
+  // if lockedUntil is in the future, the login attempt is rejected without
+  // even hashing/comparing the password.
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   createdBy String?   @db.Uuid
@@ -361,14 +397,16 @@ model User {
   studentProfile Student? // set only if this User IS a student (Grade 8+, or promoted)
   parentProfile  Parent? // set if this User IS a parent
 
-  submittedApplications Application[]       @relation("ApplicationSubmitter")
-  applicationNotes      ApplicationNote[]   @relation("ApplicationNoteAuthor")
-  teacherAssignments    TeacherAssignment[] @relation("TeacherAssignments")
-  authoredAnnouncements Announcement[]      @relation("AnnouncementAuthor")
-  authoredEvents        Event[]             @relation("EventAuthor")
-  uploadedFiles         File[]              @relation("FileUploader")
-  notifications         Notification[]      @relation("NotificationRecipient")
-  auditLogEntries       AuditLog[]          @relation("AuditActor")
+  submittedApplications Application[]        @relation("ApplicationSubmitter")
+  applicationNotes      ApplicationNote[]    @relation("ApplicationNoteAuthor")
+  teacherAssignments    TeacherAssignment[]  @relation("TeacherAssignments")
+  authoredAnnouncements Announcement[]       @relation("AnnouncementAuthor")
+  authoredEvents        Event[]              @relation("EventAuthor")
+  uploadedFiles         File[]               @relation("FileUploader")
+  notifications         Notification[]       @relation("NotificationRecipient")
+  auditLogEntries       AuditLog[]           @relation("AuditActor")
+  refreshTokens         RefreshToken[]
+  passwordResetTokens   PasswordResetToken[]
 
   @@unique([email]) // partial — see APPENDIX A
 }
@@ -389,6 +427,8 @@ model UserSchool {
 
   user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  refreshTokensActiveHere RefreshToken[]
 
   // Unique on (userId, schoolId, role) rather than just (userId, schoolId):
   // a person can legitimately hold two roles at the same school (e.g. a
@@ -718,14 +758,14 @@ model StudentEnrollment {
 // ============================================================================
 
 model ActivationToken {
-  // No soft delete: ActivationTokenStatus is itself the lifecycle.
+  // No soft delete: SingleUseTokenStatus is itself the lifecycle.
   id          String                @id @db.Uuid
   schoolId    String                @db.Uuid
   studentId   String                @db.Uuid
   userId      String?               @db.Uuid // set once claimed and the User is created/linked
   triggerType ActivationTriggerType
   tokenHash   String // store only a hash, never the raw token
-  status      ActivationTokenStatus @default(Pending)
+  status      SingleUseTokenStatus  @default(Pending)
   expiresAt   DateTime
   usedAt      DateTime?
 
@@ -741,6 +781,64 @@ model ActivationToken {
 
   @@unique([tokenHash])
   @@index([studentId, status])
+}
+
+// ============================================================================
+// SESSION MANAGEMENT — Volume 3. Deliberately global/identity-scoped, NOT
+// school-scoped: a refresh/reset token belongs to a User's identity, the
+// same tier as User itself, not to any one school's business data. This is
+// why these tables have no schoolId, unlike almost everything else in this
+// schema — see Volume 3 (docs/volume-3-auth-rbac.md) for the full design.
+// ============================================================================
+
+model RefreshToken {
+  // No soft delete: RefreshTokenStatus is itself the lifecycle, same rule
+  // as ActivationToken/StudentEnrollment/Application.
+  id        String             @id @db.Uuid
+  userId    String             @db.Uuid
+  tokenHash String // hash of the opaque refresh token, never the raw value
+  familyId  String             @db.Uuid // rotation family — see Volume 3 reuse-detection design
+  status    RefreshTokenStatus @default(Active)
+  expiresAt DateTime
+
+  // The active-school context selected via POST /auth/select-school,
+  // carried forward across rotations so a user isn't forced to re-select
+  // on every refresh. Nullable: not yet chosen, or the user has exactly
+  // one membership and it was auto-selected at login (see Volume 3).
+  activeSchoolId     String? @db.Uuid
+  activeUserSchoolId String? @db.Uuid
+
+  createdByIp        String?
+  createdByUserAgent String?
+  revokedAt          DateTime?
+  revokedReason      RefreshTokenRevokedReason?
+
+  createdAt DateTime @default(now())
+
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeSchool     School?     @relation(fields: [activeSchoolId], references: [id], onDelete: SetNull)
+  activeUserSchool UserSchool? @relation(fields: [activeUserSchoolId], references: [id], onDelete: SetNull)
+
+  @@unique([tokenHash])
+  @@index([userId, status])
+  @@index([familyId])
+}
+
+model PasswordResetToken {
+  // No soft delete — SingleUseTokenStatus is the lifecycle.
+  id        String               @id @db.Uuid
+  userId    String               @db.Uuid
+  tokenHash String
+  status    SingleUseTokenStatus @default(Pending)
+  expiresAt DateTime
+  usedAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenHash])
+  @@index([userId, status])
 }
 
 // ============================================================================
@@ -998,8 +1096,32 @@ model Application {
   statusHistory ApplicationStatusHistory[]
   notes         ApplicationNote[]
   invoices      Invoice[]
+  editToken     ApplicationEditToken?
 
   @@index([schoolId, status])
+}
+
+model ApplicationEditToken {
+  // Volume 3: resolves the pre-login draft-application ownership question.
+  // One live edit token per draft application (not one per use — this is a
+  // capability token, not single-use). Scoped to Step 1-2 only: revoked the
+  // moment the application is linked to a real User (submittedByUserId set)
+  // or reaches Step 3 (documents) — Steps 3-5 always require a real
+  // authenticated session, never this token. No soft delete: revokedAt is
+  // the lifecycle.
+  id            String    @id @db.Uuid
+  schoolId      String    @db.Uuid
+  applicationId String    @unique @db.Uuid
+  tokenHash     String
+  expiresAt     DateTime
+  revokedAt     DateTime?
+
+  createdAt DateTime @default(now())
+
+  school      School      @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenHash])
 }
 
 model ApplicationParent {
