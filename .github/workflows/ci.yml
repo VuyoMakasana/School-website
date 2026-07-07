@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      # Dummy connection string — `prisma validate`/`format` only parse the
+      # schema, they never open a real connection, so this never needs to
+      # be a reachable database. Do not put real credentials here.
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/db"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Prisma schema validate
+        run: npx prisma validate
+
+      - name: Prisma schema formatting check
+        run: |
+          npx prisma format
+          git diff --exit-code prisma/schema.prisma
+
+      - name: Lint
+        run: npm run lint --if-present
+
+      - name: Test
+        run: npm test --if-present
