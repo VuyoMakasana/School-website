@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "lint": "echo \"(placeholder) no linter configured yet\"",
+    "test": "echo \"(placeholder) no tests configured yet\""
   },
   "dependencies": {
     "cors": "^2.8.5",
