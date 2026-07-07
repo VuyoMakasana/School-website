@@ -125,6 +125,18 @@ construct its own plain client, the whole "can't be forgotten at a call
 site" property Volume 2 chose this mechanism *for* would quietly stop
 being true. One singleton, one import path, no exceptions.
 
+**Lint-enforced, not just documented.** `eslint.config.js`'s
+`no-restricted-modules` rule blocks `require("@prisma/client")` anywhere
+outside `src/db/prismaClient.js` (the one designated override) — a
+`require()` call outside that file fails `npm run lint` with a message
+pointing at this document. Verified against both cases before adding it
+to this repo: a violation elsewhere is flagged; the same `require()`
+inside `src/db/prismaClient.js` itself is exempt. Since the rule targets
+`require()` specifically (`no-restricted-imports` covers ES module
+`import`/`export`, which this CommonJS codebase doesn't use), this is
+`no-restricted-modules`, not the more commonly-referenced
+`no-restricted-imports`.
+
 ### Why `policies/` is a separate folder from `db/prismaClient.js`
 
 Directly reflects the Volume 3 §2.1 decision: tenant (`schoolId`) scoping
@@ -135,6 +147,30 @@ this folder is where those functions live, imported by whichever
 module(s) need them (e.g. `studentAccess.js` is used by both
 `modules/students` and `modules/homework`, since both need "is this
 student visible to this caller").
+
+**Contract every function in this folder must follow: pure, no
+request/response coupling.** Signature is always
+`(callerContext, resourceIdentifiers) → boolean | Prisma where-fragment`
+— never `(req, res)`, never reaching into Express, never calling
+`prismaClient.js` itself to go fetch something first. `callerContext` is
+a plain object (`{ userId, schoolId, role, ... }` — the same shape
+`middleware/auth.js` attaches to a request, but the policy function never
+knows it came from a request). Concretely:
+
+```js
+// src/policies/studentAccess.js
+function canViewStudent(callerContext, studentId) { ... }   // → boolean, single-record check
+function scopeStudentsWhere(callerContext) { ... }          // → a Prisma `where` fragment, for list queries
+```
+
+This is what makes them: (1) unit-testable with plain input/output
+assertions — no Express app, no HTTP mocking, no database required for
+the boolean-check functions; (2) reusable outside a request entirely —
+`jobs/bulkPromotion.job.js` (Phase 12) needs the same "is this enrollment
+eligible" logic a route handler would use, with no request in sight; (3)
+composable — a service can call two policy functions and combine them
+(e.g. `canViewStudent` AND `hasActiveEnrollment`) without either knowing
+about the other.
 
 ### Why routes and controllers are one file, not two, and there's no repository layer
 
@@ -241,18 +277,24 @@ way here:
 
 ---
 
-## Testing (framework choice intentionally left open here)
+## Testing — resolved: `node:test`
 
 Recommend colocated `*.test.js` files next to what they test (e.g.
 `src/modules/students/student.service.test.js`), not a parallel top-level
 `tests/` tree that mirrors `src/` — colocation keeps a test from silently
 drifting out of sync with the code it covers as the schema keeps growing
-across 15 phases. **Which test runner/framework (Node's built-in
-`node:test`, Vitest, Jest) is not decided here** — wasn't part of what was
-asked, and is a lower-stakes, more reversible choice than the
-language decision this document opened with. The placeholder `npm test`
-script (added for CI) gets its real implementation once that choice is
-made, likely alongside Phase 1.
+across 15 phases.
+
+**Test runner: Node's built-in `node:test`, not Vitest or Jest.** No new
+dependency, no config file, sufficient for this project's actual scale —
+the same minimalism call already made for the tenant-scoping mechanism
+(no Redis), the data-access layer (no repository pattern on top of
+Prisma), and the background-job mechanism (no BullMQ). `npm test` now
+runs `node --test`, verified against a zero-test-file repo (exits 0, "0
+tests" — confirmed empirically, not just asserted) so CI/local runs stay
+green until real test files start landing with Phase 1. `node --test`'s
+default discovery already matches the `*.test.js` colocation convention
+above with no extra glob configuration needed.
 
 ---
 
